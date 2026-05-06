@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prediction Result – GameScope</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+
+  <style>
+    .dashboard-container {
+      max-width: 1200px;
+      margin: 3rem auto;
+      padding: 0 clamp(1rem, 4vw, 3rem);
+    }
+    
+    .dashboard-header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    .dashboard-header h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      margin-bottom: 0.5rem;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
+    .result-summary-card {
+      text-align: center;
+    }
+
+    .large-chart-container {
+      height: 400px;
+      position: relative;
+      margin-top: 2rem;
+    }
+
+    .back-btn-container {
+      text-align: center;
+      margin-top: 3rem;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 0.75rem 1.5rem;
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      text-decoration: none;
+      font-weight: 600;
+      transition: all var(--fast);
+    }
+
+    .btn-back:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">🎮</span>
+        <div class="logo-text">
+          <span class="logo-main">GameScope</span>
+          <span class="logo-sub">Sales Prediction AI</span>
+        </div>
+      </div>
+      <div class="header-badge">
+        <span class="badge-dot pulse"></span>
+        Model MAE: <strong>{{ mae }}M</strong>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard-container">
+    <div class="dashboard-header">
+      <h1><span class="gradient-text">Prediction Dashboard</span></h1>
+      <p class="hero-desc" style="margin: 0 auto;">Analysis of your game's global sales potential based on the Random Forest model.</p>
+    </div>
+
+    <div class="dashboard-grid">
+      <!-- Result Summary -->
+      <div class="card result-summary-card pop-in">
+        <div class="sales-display" style="--accent: {{ color }}; border: none; background: transparent;">
+          <div class="sales-number">{{ prediction }}</div>
+          <div class="sales-unit">Million Copies Worldwide</div>
+        </div>
+
+        <div class="verdict-badge {{ category }}" style="margin: 1.5rem auto; width: fit-content;">
+          <span>{{ label }}</span>
+        </div>
+
+        <div class="result-meta" style="flex-direction: row; justify-content: center; gap: 2rem; margin-top: 1.5rem;">
+          <div class="meta-item" style="background: rgba(255,255,255,0.05); padding: 1rem; flex-direction: column; gap: 0.5rem; align-items: center; min-width: 150px;">
+            <span class="meta-label">Confidence Range</span>
+            <span class="meta-value">{{ [0, prediction - mae]|max|round(2) }}M – {{ (prediction + mae)|round(2) }}M</span>
+          </div>
+          <div class="meta-item" style="background: rgba(255,255,255,0.05); padding: 1rem; flex-direction: column; gap: 0.5rem; align-items: center; min-width: 150px;">
+            <span class="meta-label">Model MAE</span>
+            <span class="meta-value">± {{ mae }}M</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Large Chart -->
+      <div class="card pop-in" style="animation-delay: 0.1s;">
+        <div class="card-header">
+          <span class="card-icon">📈</span>
+          <h2>Financial Overview: Investment vs. Predicted Sales</h2>
+        </div>
+        
+        <div class="large-chart-container">
+          <canvas id="dashboardChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="back-btn-container pop-in" style="animation-delay: 0.2s;">
+      <a href="/" class="btn-back">
+        <span>←</span> Back to Predictor
+      </a>
+    </div>
+
+  </main>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      const ctx = document.getElementById("dashboardChart").getContext("2d");
+      
+      const budget = Number("{{ budget }}");
+      const marketing = Number("{{ marketing }}");
+      const prediction = Number("{{ prediction }}");
+      const color = "{{ color }}";
+
+      new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: ["Budget ($M)", "Marketing ($M)", "Predicted Sales (M Copies)"],
+          datasets: [{
+            label: "Millions",
+            data: [budget, marketing, prediction],
+            backgroundColor: ["#6366f1", "#22d3ee", color],
+            borderRadius: 8,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { 
+              backgroundColor: 'rgba(13, 21, 38, 0.9)',
+              titleFont: { size: 14, family: "'Outfit', sans-serif" },
+              bodyFont: { size: 16, family: "'JetBrains Mono', monospace", weight: 'bold' },
+              padding: 12,
+              callbacks: { label: c => ` ${c.parsed.y.toFixed(2)}M` } 
+            }
+          },
+          scales: {
+            y: { 
+              grid: { color: "rgba(255,255,255,0.05)" }, 
+              ticks: { color: "#94a3b8", font: { family: "'JetBrains Mono', monospace" } } 
+            },
+            x: { 
+              grid: { display: false }, 
+              ticks: { color: "#f0f4ff", font: { size: 14, family: "'Outfit', sans-serif" } } 
+            }
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>

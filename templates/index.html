@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="GameScope – AI-powered video game global sales predictor using machine learning. Enter your game details and get an instant sales forecast." />
+  <title>GameScope – Video Game Sales Prediction</title>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════ HEADER ═══════════════════════════════ -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">🎮</span>
+        <div class="logo-text">
+          <span class="logo-main">GameScope</span>
+          <span class="logo-sub">Sales Prediction AI</span>
+        </div>
+      </div>
+      <div class="header-badge">
+        <span class="badge-dot pulse"></span>
+        Model Accuracy (R²): <strong>{{ r2 }}%</strong> &nbsp;|&nbsp; MAE: <strong>{{ mae }}M</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══════════════════════════════════ HERO ════════════════════════════════ -->
+  <section class="hero">
+    <div class="hero-content">
+      <h1 class="hero-title">Predict Your Game's<br/><span class="gradient-text">Global Sales</span></h1>
+      <p class="hero-desc">Enter your game's details below and our <strong>Random Forest AI model</strong> will predict how many million copies it will sell worldwide.</p>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-chip"><span>5,001</span> Games Trained</div>
+      <div class="stat-chip"><span>17</span> Features</div>
+      <div class="stat-chip"><span>RF</span> Algorithm</div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════ MAIN ════════════════════════════════ -->
+  <main class="main-container">
+
+    <!-- LEFT: Prediction Form -->
+    <section class="card form-card" aria-label="Game prediction form">
+      <div class="card-header">
+        <span class="card-icon">🕹️</span>
+        <h2>Game Details</h2>
+        <span class="section-label">17 inputs</span>
+      </div>
+
+      <form id="predictionForm" action="/predict" method="POST">
+
+        <!-- ── BLOCK 1: Platform & Genre ──────────────── -->
+        <div class="form-section">
+          <div class="form-section-title">🎯 Platform & Genre</div>
+          <div class="form-row two-col">
+
+            <div class="form-group">
+              <label for="Platform">Platform</label>
+              <div class="select-wrap">
+                <select id="Platform" name="Platform" required>
+                  <option value="" disabled selected>Select platform</option>
+                  {% for opt in options["Platform"] %}
+                  <option value="{{ opt }}">{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="Genre">Genre</label>
+              <div class="select-wrap">
+                <select id="Genre" name="Genre" required>
+                  <option value="" disabled selected>Select genre</option>
+                  {% for opt in options["Genre"] %}
+                  <option value="{{ opt }}">{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── BLOCK 2: Publisher & Release ──────────── -->
+        <div class="form-section">
+          <div class="form-section-title">🏢 Publisher & Release</div>
+          <div class="form-row two-col">
+
+            <div class="form-group">
+              <label for="Publisher">Publisher</label>
+              <div class="select-wrap">
+                <select id="Publisher" name="Publisher" required>
+                  <option value="" disabled selected>Select publisher</option>
+                  {% for opt in options["Publisher"] %}
+                  <option value="{{ opt }}">{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="Release_Season">Release Season</label>
+              <div class="select-wrap">
+                <select id="Release_Season" name="Release_Season" required>
+                  <option value="" disabled selected>Select season</option>
+                  {% for opt in options["Release_Season"] %}
+                  <option value="{{ opt }}">{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+
+          </div>
+
+          <div class="form-row one-col">
+            <div class="form-group">
+              <label for="Year">Release Year</label>
+              <input type="number" id="Year" name="Year" min="1980" max="2030" placeholder="e.g. 2024" required />
+            </div>
+          </div>
+        </div>
+
+        <!-- ── BLOCK 3: Scores & Reviews ─────────────── -->
+        <div class="form-section">
+          <div class="form-section-title">⭐ Scores & Reviews</div>
+          <div class="form-row three-col">
+
+            <div class="form-group">
+              <label for="Critic_Score">Critic Score
+                <span class="hint">0–100</span>
+              </label>
+              <input type="number" id="Critic_Score" name="Critic_Score" min="0" max="100" placeholder="85" required />
+            </div>
+
+            <div class="form-group">
+              <label for="User_Score">User Score
+                <span class="hint">0–10</span>
+              </label>
+              <input type="number" id="User_Score" name="User_Score" min="0" max="10" step="0.1" placeholder="7.5" required />
+            </div>
+
+            <div class="form-group">
+              <label for="Num_Reviews">Number of Reviews</label>
+              <input type="number" id="Num_Reviews" name="Num_Reviews" min="0" placeholder="250" required />
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── BLOCK 4: Game Features ─────────────────── -->
+        <div class="form-section">
+          <div class="form-section-title">🛡️ Game Features</div>
+          <div class="form-row three-col">
+
+            <div class="form-group">
+              <label for="Multiplayer">Multiplayer</label>
+              <div class="select-wrap">
+                <select id="Multiplayer" name="Multiplayer" required>
+                  <option value="" disabled selected>Select</option>
+                  <option value="1">Yes</option>
+                  <option value="0">No</option>
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="Franchise">Franchise Title</label>
+              <div class="select-wrap">
+                <select id="Franchise" name="Franchise" required>
+                  <option value="" disabled selected>Select</option>
+                  <option value="1">Yes</option>
+                  <option value="0">No</option>
+                </select>
+                <span class="select-arrow">▾</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="Game_Duration_Hours">Game Duration
+                <span class="hint">hours</span>
+              </label>
+              <input type="number" id="Game_Duration_Hours" name="Game_Duration_Hours" min="1" placeholder="30" required />
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── BLOCK 5: Business & Marketing ─────────── -->
+        <div class="form-section">
+          <div class="form-section-title">💰 Business & Marketing</div>
+          <div class="form-row two-col">
+
+            <div class="form-group">
+              <label for="Marketing_Spend_Millions">Marketing Spend
+                <span class="hint">$ millions</span>
+              </label>
+              <input type="number" id="Marketing_Spend_Millions" name="Marketing_Spend_Millions" min="0" step="0.01" placeholder="25.00" required />
+            </div>
+
+            <div class="form-group">
+              <label for="Budget_Millions">Budget
+                <span class="hint">$ millions</span>
+              </label>
+              <input type="number" id="Budget_Millions" name="Budget_Millions" min="0" step="0.01" placeholder="50.00" required />
+            </div>
+
+            <div class="form-group">
+              <label for="Preorders">Pre-orders</label>
+              <input type="number" id="Preorders" name="Preorders" min="0" placeholder="150000" required />
+            </div>
+
+            <div class="form-group">
+              <label for="Developer_Reputation">Developer Reputation
+                <span class="hint">1–10</span>
+              </label>
+              <input type="number" id="Developer_Reputation" name="Developer_Reputation" min="1" max="10" placeholder="7" required />
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── BLOCK 6: Hype & Online ─────────────────── -->
+        <div class="form-section">
+          <div class="form-section-title">📡 Hype & Online</div>
+          <div class="form-row three-col">
+
+            <div class="form-group">
+              <label for="Hype_Score">Hype Score
+                <span class="hint">1–10</span>
+              </label>
+              <input type="number" id="Hype_Score" name="Hype_Score" min="1" max="10" placeholder="8" required />
+            </div>
+
+            <div class="form-group">
+              <label for="Online_Presence">Online Presence
+                <span class="hint">1–10</span>
+              </label>
+              <input type="number" id="Online_Presence" name="Online_Presence" min="1" max="10" placeholder="7" required />
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="submit" class="btn-predict" id="predictBtn">
+          <span class="btn-icon">🔮</span>
+          <span class="btn-text">Predict Global Sales</span>
+          <span class="btn-loader hidden" id="btnLoader">⏳</span>
+        </button>
+
+      </form>
+    </section>
+
+    <!-- RIGHT: Results Panel -->
+    <aside class="right-panel">
+
+      <!-- Feature Importance Chart Card -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <span class="card-icon">📈</span>
+          <h2>Feature Importance</h2>
+          <span class="section-label">Top 10</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="featureChart" aria-label="Feature importance bar chart"></canvas>
+        </div>
+        <p class="chart-note">Shows which factors the AI weighs most heavily when predicting sales.</p>
+      </div>
+
+      <!-- How It Works Card -->
+      <div class="card howto-card">
+        <div class="card-header">
+          <span class="card-icon">💡</span>
+          <h2>Result Guide</h2>
+        </div>
+        <div class="legend-items">
+          <div class="legend-item hit">
+            <span class="legend-dot"></span>
+            <div>
+              <strong>Hit Game 🚀</strong>
+              <span>Global Sales &gt; 5M copies</span>
+            </div>
+          </div>
+          <div class="legend-item average">
+            <span class="legend-dot"></span>
+            <div>
+              <strong>Average Game 🎮</strong>
+              <span>1M – 5M copies</span>
+            </div>
+          </div>
+          <div class="legend-item flop">
+            <span class="legend-dot"></span>
+            <div>
+              <strong>Flop Game 📉</strong>
+              <span>Global Sales &lt; 1M copies</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <!-- ══════════════════════════════════ FOOTER ══════════════════════════════ -->
+  <footer class="site-footer">
+    <p>GameScope &copy; 2026 &nbsp;|&nbsp; Built with Flask &amp; RandomForestRegressor &nbsp;|&nbsp; Trained on 5,001 games</p>
+  </footer>
+
+  <!-- ══════════════════════════════════ JS ══════════════════════════════════ -->
+  <script>
+  // ─────────────────────────────────────────────
+  // Load feature importance chart on page load
+  // ─────────────────────────────────────────────
+  async function loadFeatureChart() {
+    try {
+      const res  = await fetch("/feature-importance");
+      const data = await res.json();
+
+      const ctx = document.getElementById("featureChart").getContext("2d");
+
+      // Gradient colours
+      const gradient = ctx.createLinearGradient(0, 0, 400, 0);
+      gradient.addColorStop(0,   "#7c3aed");
+      gradient.addColorStop(0.5, "#6366f1");
+      gradient.addColorStop(1,   "#22d3ee");
+
+      new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels:   data.labels,
+          datasets: [{
+            label:           "Importance (%)",
+            data:            data.values,
+            backgroundColor: gradient,
+            borderRadius:    6,
+            borderSkipped:   false
+          }]
+        },
+        options: {
+          indexAxis: "y",           // horizontal bar chart
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.x.toFixed(2)}%`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid:  { color: "rgba(255,255,255,0.05)" },
+              ticks: {
+                color: "#94a3b8",
+                callback: v => v + "%"
+              }
+            },
+            y: {
+              grid:  { display: false },
+              ticks: { color: "#cbd5e1", font: { size: 11 } }
+            }
+          }
+        }
+      });
+    } catch(e) {
+      console.error("Chart load failed:", e);
+    }
+  }
+
+  // ─────────────────────────────────────────────
+  // Animated number counter
+  // ─────────────────────────────────────────────
+  function animateNumber(el, target, duration = 1200) {
+    const start = performance.now();
+    const from  = 0;
+
+    function update(now) {
+      const elapsed = now - start;
+      const progress = Math.min(elapsed / duration, 1);
+      // Ease-out cubic
+      const ease = 1 - Math.pow(1 - progress, 3);
+      el.textContent = (from + (target - from) * ease).toFixed(2);
+      if (progress < 1) requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+  }
+
+  // ─────────────────────────────────────────────
+  // Handle form submission (Show loading state)
+  // ─────────────────────────────────────────────
+  document.getElementById("predictionForm").addEventListener("submit", function(e) {
+    const form    = e.target;
+    const btn     = document.getElementById("predictBtn");
+    const loader  = document.getElementById("btnLoader");
+    const btnText = btn.querySelector(".btn-text");
+
+    // Validate all fields
+    const inputs = form.querySelectorAll("input[required], select[required]");
+    let valid = true;
+    inputs.forEach(inp => {
+      inp.classList.remove("error");
+      if (!inp.value) {
+        inp.classList.add("error");
+        valid = false;
+      }
+    });
+    
+    if (!valid) {
+      e.preventDefault();
+      showShake(btn);
+      return;
+    }
+
+    // Show loading state (form will navigate away shortly)
+    btn.disabled = true;
+    btnText.textContent = "Predicting…";
+    loader.classList.remove("hidden");
+  });
+
+  // ─────────────────────────────────────────────
+  // Shake animation on invalid submit
+  // ─────────────────────────────────────────────
+  function showShake(el) {
+    el.classList.add("shake");
+    setTimeout(() => el.classList.remove("shake"), 500);
+  }
+
+  // ─────────────────────────────────────────────
+  // Init
+  // ─────────────────────────────────────────────
+  window.addEventListener("DOMContentLoaded", loadFeatureChart);
+  </script>
+
+</body>
+</html>
